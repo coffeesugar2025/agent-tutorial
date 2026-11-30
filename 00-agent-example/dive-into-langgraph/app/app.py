@@ -65,7 +65,7 @@ class LLMConfig:
     """LLM 模型配置"""
 
     provider: str = "dashscope"
-    model: str = "qwen3.8-flash"
+    model: str = "qwen4-max"
     base_url: Optional[str] = None
     api_key: Optional[str] = None
     # 对齐 pi-ai / openai SDK 的默认口径（600s）：流式请求下这是相邻数据块之间的
@@ -275,7 +275,7 @@ class AgentService:
         """获取主 Agent（懒加载 + 双重检查，并发安全）"""
         if self._agent is not None:
             return self._agent
-
+        print("### get_agent start ######")
         async with self._lock:
             if self._agent is not None:  # 双重检查
                 return self._agent
@@ -300,7 +300,7 @@ class AgentService:
                     TodoListMiddleware(system_prompt=middleware_todolist.get_system_prompt()),
                 ],
             )
-
+            print("### get_agent end ######")
         return self._agent
 
 
@@ -372,7 +372,7 @@ async def _stream_events(
     """处理 Agent 事件流，更新 history 并逐步 yield"""
     # 需要跳过输出的子 Agent 名称（避免与主流输出重复）
     SKIP_SUBAGENTS = {"subagent_search_brief"}
-
+    print("### _stream_events start ######")
     # 流式思考块状态：start 为 None 表示当前没有打开的思考块。
     # 思考内容在 history 中渲染为 <details> 折叠块（默认折叠、点击展开），
     # 与正文分离——发送给 LLM 前会由 remove_html 剥离。
@@ -475,6 +475,7 @@ def _message_content_for_llm(role: str, content: Any) -> Any:
 
 def build_llm_messages(history: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Build a clean, non-mutating message history for the LangChain agent."""
+    print("--- building LLM messages start---")
     messages: List[Dict[str, Any]] = []
     for message in history:
         copied = dict(message)
@@ -483,6 +484,7 @@ def build_llm_messages(history: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             copied.get("content"),
         )
         messages.append(copied)
+    print("--- building LLM messages end---")
     return messages
 
 
@@ -501,6 +503,7 @@ def make_generate_response(service: AgentService, config: AppConfig):
         message: str,
         history: List[Dict[str, str]],
     ) -> AsyncIterator[Tuple[str, List[Dict[str, str]]]]:
+        print("------ generate_response start ------")
         if not message or not message.strip():
             yield "", history
             return
@@ -510,6 +513,7 @@ def make_generate_response(service: AgentService, config: AppConfig):
         yield "", history
 
         try:
+            print("------ generate_response try start ------")
             messages = build_llm_messages(history[:-1])
             agent = await service.get_agent()
             tool_context = ToolSchema(
@@ -540,7 +544,7 @@ def make_generate_response(service: AgentService, config: AppConfig):
             yield "", history
 
         yield "", history
-
+        print("------ generate_response end ------")
     return generate_response
 
 
