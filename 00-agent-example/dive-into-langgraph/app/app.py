@@ -55,7 +55,6 @@ TYPING_INDICATOR_HTML = (
 # 兜底 base_url：与 .env.example 保持一致。
 # 若只配了 API_KEY 而漏配 base_url，ChatDeepSeek 会静默指向 api.deepseek.com，产生迷惑性 401。
 DEFAULT_BASE_URLS = {
-    "dashscope": "https://dashscope.aliyuncs.com/compatible-mode/v1",
     "ark": "https://ark.cn-beijing.volces.com/api/v3",
 }
 
@@ -64,7 +63,7 @@ DEFAULT_BASE_URLS = {
 class LLMConfig:
     """LLM 模型配置"""
 
-    provider: str = "dashscope"
+    provider: str = "deepseek"
     model: str = "qwen4-max"
     base_url: Optional[str] = None
     api_key: Optional[str] = None
@@ -84,16 +83,16 @@ class LLMConfig:
     # ─────────────────────────────────────────────────────────────────────────
 
     @classmethod
-    def from_env(cls, provider: str = "dashscope") -> LLMConfig:
+    def from_env(cls, provider: str = "deepseek") -> LLMConfig:
         """从环境变量创建 LLM 配置"""
-        if provider == "dashscope":
-            budget = os.getenv("DASHSCOPE_THINKING_BUDGET")
+        if provider == "deepseek":
+            budget = os.getenv("DEEPSEEK_THINKING_BUDGET")
             return cls(
                 provider=provider,
-                model="qwen3.8-flash",
-                base_url=os.getenv("DASHSCOPE_BASE_URL") or DEFAULT_BASE_URLS["dashscope"],
-                api_key=os.getenv("DASHSCOPE_API_KEY"),
-                enable_thinking=os.getenv("DASHSCOPE_THINKING", "true").lower()
+                model="deepseek-flash",
+                base_url=os.getenv("DEEPSEEK_BASE_URL") ,
+                api_key=os.getenv("DEEPSEEK_API_KEY"),
+                enable_thinking=os.getenv("DEEPSEEK_THINKING", "true").lower()
                 in {"1", "true", "yes", "on"},
                 thinking_budget=int(budget) if budget else None,
             )
@@ -134,7 +133,7 @@ class LLMConfig:
             if self.enable_thinking:
                 kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": True}}
         else:
-            # DashScope 形状：qwen3.8 系列默认开启思考，显式传入以可控
+            # DEEPSEEK 形状：qwen3.8 系列默认开启思考，显式传入以可控
             extra_body: dict = {"enable_thinking": self.enable_thinking}
             if self.enable_thinking and self.thinking_budget:
                 extra_body["thinking_budget"] = self.thinking_budget
@@ -311,6 +310,7 @@ class AgentService:
 
 def _get_tools_info(agent: Any) -> str:
     """获取 Agent 工具列表的可读描述"""
+    print("### _get_tools_info start ######")
     node = agent.get_graph().nodes["tools"]
     tools = list(node.data.tools_by_name.values())
 
@@ -320,10 +320,12 @@ def _get_tools_info(agent: Any) -> str:
 
     # 工具较多时只展示名称
     wrapped = textwrap.fill(" / ".join(t.name for t in tools), width=100)
+    print("### _get_tools_info end ######")
     return f"\n```text\n{wrapped}\n```\n"
 
 
 def _get_greeting(service: AgentService) -> str:
+    print("### _get_greeting start ######")
     """获取初始欢迎消息"""
     try:
         agent = asyncio.run(service.get_agent())
@@ -344,7 +346,7 @@ async def _summarize_error(llm: ChatDeepSeek | None, err: BaseException, limit: 
     """用 LLM 总结错误，失败时降级输出原始日志"""
     full_trace = "".join(traceback.format_exception(type(err), err, err.__traceback__))
     full_trace = full_trace[-5000:]  # 避免过长
-
+    print("### _summarize_error start ######")
     if llm is not None:
         try:
             abstract = await llm.ainvoke(
@@ -559,8 +561,8 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=7860, help="端口号")
     parser.add_argument(
         "--provider",
-        default="dashscope",
-        choices=["dashscope", "ark", "ollama"],
+        default="deepseek",
+        choices=["deepseek", "ark", "ollama"],
         help="LLM 提供商",
     )
     args = parser.parse_args()
